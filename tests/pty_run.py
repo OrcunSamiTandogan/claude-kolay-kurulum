@@ -49,15 +49,21 @@ time.sleep(3)
 print(screen() or text[-3000:])
 
 if found and "walk" in sys.argv:
-    # Answer each question with its default, except the question about the made-up key.
+    # Answer the questions the way the README tells the user to. Only the made-up key is extra.
     found = False
     for step in range(10):
         before = screen()
         if "Merhaba Claude" in before:
             found = True
             break
+        if not process.isalive():
+            break
         if "use this API key" in before:
             process.write("\x1b[A")
+            time.sleep(1)
+        # The safe answer "No, exit" is preselected, so the user has to move down, as the README says.
+        if "Trust this folder?" in before:
+            process.write("\x1b[B")
             time.sleep(1)
         process.write("\r")
         for _ in range(20):

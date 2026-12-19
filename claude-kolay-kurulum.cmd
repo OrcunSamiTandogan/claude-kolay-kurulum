@@ -304,6 +304,11 @@ function Invoke-Main {
         $path = Get-ClaudePath $script:ClaudeRoot
     }
     Write-Line 'Claude Code hazır, açılıyor...' 'Green'
+    Write-Line 'İlk açılışta İngilizce sorular çıkar. Sırayla şunları yap:'
+    Write-Line '  - Renk sorusu (text style): Enter tuşuna bas.'
+    Write-Line '  - Giriş sorusu (login): Enter tuşuna bas, açılan tarayıcıda Claude hesabınla gir.'
+    Write-Line '  - "Press Enter to continue": Enter tuşuna bas.'
+    Write-Line '  - "Trust this folder?": önce AŞAĞI OK tuşuna, sonra Enter tuşuna bas.' 'Yellow'
     Start-Claude $path
     Write-Host ''
     Write-Line 'Claude kapandı. Tekrar açmak için aynı dosyaya çift tıkla.'

@@ -6,7 +6,13 @@ Diski dolu Windows bilgisayara Claude Code kurar. Sonra Claude, bilgisayarında 
 
 1. **İndir.** Yukarıdaki mavi düğmeye tıkla.
 2. **Çift tıkla.** İndirilenler klasöründeki `claude-kolay-kurulum` dosyasına çift tıkla ve bekle. Birkaç dakika sürebilir.
-3. **Giriş yap.** Açılan siyah pencerede soru çıkarsa Enter'a bas. Tarayıcı açılınca Claude hesabınla gir. "Bu klasöre güveniyor musun?" (trust) sorusuna da Enter'a bas. Sonra Claude işe başlar, sen de ona yazabilirsin.
+3. **Soruları geç, giriş yap.** Siyah pencerede ilk seferde İngilizce sorular çıkar:
+   - Renk sorusu (`text style`): **Enter**'a bas.
+   - Giriş sorusu (`login`): **Enter**'a bas, açılan tarayıcıda Claude hesabınla gir.
+   - `Press Enter to continue`: **Enter**'a bas.
+   - `Trust this folder?`: önce **aşağı ok** tuşuna bas, `Yes, I trust this folder` seçilince **Enter**'a bas.
+
+Sonra Claude kendiliğinden işe başlar. Sen de ona Türkçe yazabilirsin.
 
 Ücretli bir Claude hesabı gerekir (Pro, Max veya Team gibi). Ücretsiz hesapta Claude Code çalışmaz.
 
