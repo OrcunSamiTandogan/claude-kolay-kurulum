@@ -56,7 +56,10 @@ if found and "walk" in sys.argv:
         if "Merhaba Claude" in before:
             found = True
             break
-        process.write("1" if "API key" in before and "Yes" in before else "\r")
+        if "use this API key" in before:
+            process.write("\x1b[A")
+            time.sleep(1)
+        process.write("\r")
         for _ in range(20):
             time.sleep(0.5)
             if screen() != before:
