@@ -1,0 +1,98 @@
+# One-off measurements that decide how the fallback drive is used.
+name: probe
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/probe.yml]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: powershell
+jobs:
+  install-layout:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Drives
+        run: |
+          [IO.DriveInfo]::GetDrives() | Format-Table Name, DriveType, DriveFormat, AvailableFreeSpace | Out-String
+          ./tests/new-vhd.ps1 -Letter V -SizeMB 20000
+          foreach ($l in 'C', 'D', 'V') {
+            Get-Partition -DriveLetter $l -ErrorAction SilentlyContinue | Get-Disk | Format-List Number, BusType, FriendlyName | Out-String
+            $ld = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='${l}:'"
+            $ld | Get-CimAssociatedInstance -ResultClassName Win32_DiskPartition | Get-CimAssociatedInstance -ResultClassName Win32_DiskDrive | Format-List InterfaceType, MediaType, Model | Out-String
+          }
+      - name: Official install, default location
+        run: |
+          $before = (Get-PSDrive C).Free; $min = $before
+          $p = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', '"irm https://claude.ai/install.ps1 | iex"'
+          while (-not $p.HasExited) { $f = (Get-PSDrive C).Free; if ($f -lt $min) { $min = $f }; Start-Sleep -Milliseconds 200 }
+          "peak bytes: $($before - $min)   after: $($before - (Get-PSDrive C).Free)"
+          $exe = "$env:USERPROFILE\.local\bin\claude.exe"
+          Get-Item $exe | Format-List FullName, Length, LinkType, Target | Out-String
+          fsutil hardlink list $exe
+          Get-ChildItem "$env:USERPROFILE\.local", "$env:USERPROFILE\.claude" -Recurse -Force | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 220
+          & $exe --version
+          Get-AuthenticodeSignature $exe | Format-List Status, SignerCertificate | Out-String
+          "User PATH: " + [Environment]::GetEnvironmentVariable('PATH', 'User')
+      - name: Official install with the installer profile on another drive
+        run: |
+          $vbefore = (Get-PSDrive V).Free; $vmin = $vbefore
+          $cbefore = (Get-PSDrive C).Free
+          $listing = { Get-ChildItem "$env:SystemDrive\Users\runneradmin" -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $start } | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 220 }
+          $start = Get-Date
+          $saved = $env:USERPROFILE, $env:TEMP, $env:TMP
+          New-Item -ItemType Directory V:\ck\temp | Out-Null
+          $env:USERPROFILE = 'V:\ck'; $env:TEMP = 'V:\ck\temp'; $env:TMP = 'V:\ck\temp'
+          $p = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', '"irm https://claude.ai/install.ps1 | iex"'
+          while (-not $p.HasExited) { $f = (Get-PSDrive V).Free; if ($f -lt $vmin) { $vmin = $f }; Start-Sleep -Milliseconds 200 }
+          $env:USERPROFILE, $env:TEMP, $env:TMP = $saved
+          "peak bytes on V: $($vbefore - $vmin)   C: delta: $($cbefore - (Get-PSDrive C).Free)"
+          Get-ChildItem V:\ck -Recurse -Force | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 220
+          "Files written in the real profile:"; & $listing
+          & V:\ck\.local\bin\claude.exe --version
+  desktop-on-second-drive:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the official MSIX
+        run: |
+          ./tests/new-vhd.ps1 -Letter V -SizeMB 30000
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -UseBasicParsing 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect' -OutFile "$env:RUNNER_TEMP\Claude.msix"
+          Get-Item "$env:RUNNER_TEMP\Claude.msix" | Format-List Length
+          Get-AuthenticodeSignature "$env:RUNNER_TEMP\Claude.msix" | Format-List Status, SignerCertificate | Out-String
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead("$env:RUNNER_TEMP\Claude.msix")
+          "unpacked bytes: " + ($zip.Entries | Measure-Object Length -Sum).Sum
+          $r = New-Object IO.StreamReader($zip.GetEntry('AppxManifest.xml').Open()); $r.ReadToEnd(); $r.Close(); $zip.Dispose()
+      - name: Install on the second drive
+        run: |
+          $c = (Get-PSDrive C).Free; $v = (Get-PSDrive V).Free
+          Add-AppxVolume -Path 'V:\WindowsApps'
+          Get-AppxVolume | Format-List | Out-String
+          try { Add-AppxPackage -Path "$env:RUNNER_TEMP\Claude.msix" -Volume 'V:\' -ErrorAction Stop; 'RESULT: install on V: worked' }
+          catch { "RESULT: install on V: failed: $_" }
+          Get-AppxPackage *Claude* | Format-List Name, Version, InstallLocation, Status, SignatureKind | Out-String
+          "C: used $($c - (Get-PSDrive C).Free)  V: used $($v - (Get-PSDrive V).Free)"
+      - name: Install on C, then move
+        if: always()
+        run: |
+          if (-not (Get-AppxPackage *Claude*)) {
+            $c = (Get-PSDrive C).Free
+            try { Add-AppxPackage -Path "$env:RUNNER_TEMP\Claude.msix" -ErrorAction Stop; 'RESULT: install on C: worked' } catch { "RESULT: install on C: failed: $_" }
+            "C: used $($c - (Get-PSDrive C).Free)"
+            try { Get-AppxPackage *Claude* | Move-AppxPackage -Volume 'V:\' -ErrorAction Stop; 'RESULT: move worked' } catch { "RESULT: move failed: $_" }
+            Get-AppxPackage *Claude* | Format-List Name, Version, InstallLocation, Status | Out-String
+          }
+      - name: Launch
+        if: always()
+        run: |
+          $p = Get-AppxPackage *Claude*
+          if ($p) {
+            $id = (Get-AppxPackageManifest $p).Package.Applications.Application.Id | Select-Object -First 1
+            Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!$id"
+            Start-Sleep 25
+            Get-Process | Where-Object { $_.Path -like '*Claude*' } | Format-Table Name, Id, Path -AutoSize | Out-String -Width 200
+          }
