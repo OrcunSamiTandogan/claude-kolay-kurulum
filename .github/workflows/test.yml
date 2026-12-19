@@ -35,8 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [home, turkish, bin, fallback, nodrive, offline]
+        scenario: [home, turkish, bin, fallback, nodrive, offline, firstrun]
     steps:
       - uses: actions/checkout@v4
-      - run: python -m pip install --quiet pywinpty
+      - run: python -m pip install --quiet pywinpty pyte
       - run: ./tests/real.ps1 -Scenario ${{ matrix.scenario }}

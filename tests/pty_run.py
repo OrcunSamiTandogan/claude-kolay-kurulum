@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 
+import pyte
 from winpty import PtyProcess
 
 CMD_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "claude-kolay-kurulum.cmd")
@@ -34,10 +35,35 @@ while time.time() < deadline and not found:
     found = bool(FIRST_SCREEN.search(re.sub(r"\s+", "", text)))
     if not process.isalive() or "bir tusa bas" in text:
         break
-time.sleep(3)
-text = ANSI.sub("", "".join(chunks))
+
+
+def screen():
+    """What a person would see in the window right now."""
+    view = pyte.Screen(120, 50)
+    pyte.Stream(view).feed("".join(chunks))
+    return "\n".join(line.rstrip() for line in view.display if line.strip())
+
+
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-print(text[-6000:])
+time.sleep(3)
+print(screen() or text[-3000:])
+
+if found and "walk" in sys.argv:
+    # Answer each question with its default, except the question about the made-up key.
+    found = False
+    for step in range(10):
+        before = screen()
+        if "Merhaba Claude" in before:
+            found = True
+            break
+        process.write("1" if "API key" in before and "Yes" in before else "\r")
+        for _ in range(20):
+            time.sleep(0.5)
+            if screen() != before:
+                break
+        time.sleep(2)
+        print(f"===== after answer {step + 1}\n{screen()}")
+
 process.terminate(force=True)
-print("PASS  Claude Code drew its first screen" if found else "FAIL  no Claude Code screen")
+print("PASS  expected screen reached" if found else "FAIL  expected screen not reached")
 sys.exit(0 if found else 1)

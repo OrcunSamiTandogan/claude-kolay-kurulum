@@ -1,6 +1,6 @@
 # Real installs with the official installer, real drives and a real Recycle Bin.
 # The user profile is moved to a small test drive (V:), which then plays the role of a full C:.
-param([ValidateSet('home', 'turkish', 'bin', 'fallback', 'nodrive', 'offline')][string]$Scenario)
+param([ValidateSet('home', 'turkish', 'bin', 'fallback', 'nodrive', 'offline', 'firstrun')][string]$Scenario)
 . "$PSScriptRoot\common.ps1"
 
 function Invoke-InConsole {
@@ -21,6 +21,13 @@ function Assert-Installed([string]$Root) {
 if ($Scenario -eq 'home') {
     Invoke-InConsole
     Assert-Installed $env:USERPROFILE
+    Complete-Tests; return
+}
+if ($Scenario -eq 'firstrun') {
+    # Walks through the first-run questions. A made-up key replaces the sign-in, so no answer can come back.
+    $env:ANTHROPIC_API_KEY = 'made-up-value-for-this-test'
+    python "$PSScriptRoot\pty_run.py" walk | Out-Host
+    Assert 'first prompt is submitted after the first-run questions' ($LASTEXITCODE -eq 0)
     Complete-Tests; return
 }
 if ($Scenario -eq 'turkish') {

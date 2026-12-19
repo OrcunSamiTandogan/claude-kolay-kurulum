@@ -108,7 +108,7 @@ function Test-ClaudeExe([string]$Path) {
 }
 
 function Get-ClaudePath([string]$Root) {
-    Join-Path $Root '.local\bin\claude.exe'
+    [IO.Path]::Combine($Root, '.local\bin\claude.exe')
 }
 
 # True only for an internal NTFS disk. External disks report "Fixed" too, so the bus is checked.

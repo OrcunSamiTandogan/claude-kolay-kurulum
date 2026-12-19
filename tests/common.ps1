@@ -14,6 +14,8 @@ function Get-EmbeddedScript {
 
 function Complete-Tests {
     if ($script:Failures) { throw "$script:Failures check(s) failed" }
+    # Expected failure codes of the tested file must not become the result of the CI step.
+    $global:LASTEXITCODE = 0
 }
 
 # Fills a drive until about $LeaveMB are free. Allocates without writing data.
