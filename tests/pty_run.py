@@ -72,7 +72,8 @@ if found and "walk" in sys.argv:
         if "use this API key" in before:
             select("\x1b[A", r">\s*Yes")
         # The safe answer "No, exit" is preselected, so the user has to move down, as the README says.
-        if "Trust this folder?" in before:
+        # Match the dialog's own answer: the installer's help text also contains "Trust this folder?".
+        if "Yes, I trust this folder" in before:
             select("\x1b[B", r">\s*Yes, I trust")
         before = screen()
         process.write("\r")
