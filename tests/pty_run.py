@@ -44,6 +44,17 @@ def screen():
     return "\n".join(line.rstrip() for line in view.display if line.strip())
 
 
+def select(key, wanted):
+    """Press an arrow key and wait until the wanted row is marked. Keys sent too early can get lost."""
+    for _ in range(5):
+        process.write(key)
+        for _ in range(10):
+            time.sleep(0.3)
+            if re.search(wanted, screen()):
+                return
+    print(f"row not selected: {wanted}")
+
+
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 time.sleep(3)
 print(screen() or text[-3000:])
@@ -59,12 +70,11 @@ if found and "walk" in sys.argv:
         if not process.isalive():
             break
         if "use this API key" in before:
-            process.write("\x1b[A")
-            time.sleep(1)
+            select("\x1b[A", r">\s*Yes")
         # The safe answer "No, exit" is preselected, so the user has to move down, as the README says.
         if "Trust this folder?" in before:
-            process.write("\x1b[B")
-            time.sleep(1)
+            select("\x1b[B", r">\s*Yes, I trust")
+        before = screen()
         process.write("\r")
         for _ in range(20):
             time.sleep(0.5)
