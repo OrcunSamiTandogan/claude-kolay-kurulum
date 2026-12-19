@@ -1,3 +1,4 @@
 * text=auto eol=lf
-*.cmd text eol=crlf
-*.bat text eol=crlf
+# Stored byte for byte with CRLF, so the repository copy and the release file have the same hash.
+# tests/unit.ps1 fails if a line does not end with CRLF.
+*.cmd -text

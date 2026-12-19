@@ -1,0 +1,42 @@
+name: test
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: powershell
+jobs:
+  logic:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mount a DVD image and a FAT32 drive
+        run: |
+          python -m pip install --quiet pycdlib
+          python -c "import pycdlib,sys; i=pycdlib.PyCdlib(); i.new(); i.write(sys.argv[1])" "$env:RUNNER_TEMP\dvd.iso"
+          $letter = (Mount-DiskImage -ImagePath "$env:RUNNER_TEMP\dvd.iso" -PassThru | Get-Volume).DriveLetter
+          ./tests/new-vhd.ps1 -Letter W -SizeMB 2000 -FileSystem fat32
+          "TEST_DVD_DRIVE=$letter", 'TEST_FAT_DRIVE=W' | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - run: ./tests/unit.ps1
+      - run: ./tests/stub.ps1
+      - name: Microsoft Defender scan
+        run: |
+          $scanner = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $scanner -SignatureUpdate | Out-Host
+          & $scanner -Scan -ScanType 3 -File "$PWD\claude-kolay-kurulum.cmd" -DisableRemediation | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "Defender exit code $LASTEXITCODE" }
+  real:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [home, turkish, bin, fallback, nodrive, offline]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install --quiet pywinpty
+      - run: ./tests/real.ps1 -Scenario ${{ matrix.scenario }}
